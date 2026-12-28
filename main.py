@@ -175,34 +175,7 @@ with tab1:
         reinc = reinc[reinc["ano_mes"].dt.month == mes_atual]
 
     st.write("Prontuários reincidentes:", reinc["prontuario"].nunique())
-    reinc[["ano_mes", "analise_anterior"]] = reinc[["ano_mes", "analise_anterior"]].astype(str)
-    st.dataframe(reinc.drop(columns="reincidente"), hide_index=True)
-
-    st.subheader("Prontuários reincidentes")
-
-reinc = df_reinc[df_reinc["reincidente"]].copy()
-if checkbox_mes:
-    reinc = reinc[reinc["ano_mes"].dt.month == mes_atual]
-
-setores = st.multiselect("Setor:", sorted(reinc["setor"].unique()), key="setor_reinc")
-if setores:
-    reinc = reinc[reinc["setor"].isin(setores)]
-
-if reinc.empty:
-    st.info("Nenhum prontuário reincidente neste filtro.")
-else:
-    st.write("Qtd prontuários reincidentes:", reinc["prontuario"].nunique())
-
-    reinc = reinc.sort_values(["ano_mes", "prontuario"], ascending=[False, True])
-    tabela = pd.DataFrame({
-        "Prontuário": reinc["prontuario"],
-        "Setor": reinc["setor"],
-        "Pendência": reinc["pendencia"],
-        "Qtd": reinc["qtd"].astype(int),
-        "Análise anterior": reinc["analise_anterior"].dt.strftime("%m/%Y"),
-        "Reincidiu em": reinc["ano_mes"].dt.strftime("%m/%Y"),
-    })
-    st.dataframe(tabela, hide_index=True)
+    
 
 
     # garantir numérico
@@ -259,6 +232,36 @@ else:
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         key="download-xlsx"
     )
+
+    # -------------------------
+    # TABELA Incidências
+    # -------------------------
+
+    st.subheader("Prontuários reincidentes")
+    
+    reinc = df_reinc[df_reinc["reincidente"]].copy()
+    if checkbox_mes:
+        reinc = reinc[reinc["ano_mes"].dt.month == mes_atual]
+
+    setores = st.multiselect("Setor:", sorted(reinc["setor"].unique()), key="setor_reinc")
+    if setores:
+        reinc = reinc[reinc["setor"].isin(setores)]
+
+    if reinc.empty:
+        st.info("Nenhum prontuário reincidente neste filtro.")
+    else:
+        st.write("Qtd prontuários reincidentes:", reinc["prontuario"].nunique())
+
+        reinc = reinc.sort_values(["ano_mes", "prontuario"], ascending=[False, True])
+        tabela = pd.DataFrame({
+            "Prontuário": reinc["prontuario"],
+            "Setor": reinc["setor"],
+            "Pendência": reinc["pendencia"],
+            "Qtd": reinc["qtd"].astype(int),
+            "Análise anterior": reinc["analise_anterior"].dt.strftime("%m/%Y"),
+            "Reincidiu em": reinc["ano_mes"].dt.strftime("%m/%Y"),
+        })
+        st.dataframe(tabela, hide_index=True)
 
     # -------------------------
     # TABELA 2) Somatório total do mês (por tipo + total geral)
