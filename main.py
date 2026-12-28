@@ -119,14 +119,25 @@ with tab1:
     total_ocorrencias = df_ocor_mes[occ_cols].sum().sum()
     st.write("Qtd ocorrências:", total_ocorrencias)
 
-    
-    qtd_pron_rev = len(df_ocor_mes.join(df_rev_mes, on="revisao_id")['prontuario'].unique())
-    st.write("Qtd prontuários com pendência:", qtd_pron_rev)
-
     qtd_pront_corretos = df_pront_corretos['prontuarios_corretos'].sum()
-    st.write("Qtd prontuários corretos:", qtd_pront_corretos)
+    st.write("Qtd de análises prontuários corretos:", qtd_pront_corretos)
+
+
+    j = df_ocor_mes.join(df_rev_mes, on="revisao_id")
+    j["ano_mes"] = j["data"].dt.to_period("M")
+
+    qtd_analises = len(
+        j.dropna(subset=["prontuario", "ano_mes"])
+        .drop_duplicates(subset=["prontuario", "ano_mes"])
+    )
+    qtd_pron_rev = j["prontuario"].nunique()
+
+    st.write("Qtd de análises com pendência:", qtd_analises)
+        
+    qtd_pron_rev = len(df_ocor_mes.join(df_rev_mes, on="revisao_id")['prontuario'])
+    st.write("Qtd prontuários com pendência:", qtd_pron_rev)
     
-    st.write("Qtd prontuários analisados:", qtd_pron_rev + qtd_pront_corretos)
+    st.write("Qtd prontuários analisados:", qtd_analises + qtd_pront_corretos)
 
 
 
