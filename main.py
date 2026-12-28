@@ -5,6 +5,36 @@ from datetime import datetime
 import io
 import time
 
+def marcar_reincidencia(df, df_revisados):
+    occ_cols = [c for c in df.columns if c not in ["revisao_id", "data"]]
+    chave = ["prontuario", "setor"]
+
+    base = df.join(df_revisados[chave], on="revisao_id", how="inner")
+    base = base.dropna(subset=["prontuario", "data"])
+    base["prontuario"] = base["prontuario"].astype(str).str.strip()
+    base["setor"] = base["setor"].fillna("Sem setor").str.strip()
+    base["ano_mes"] = base["data"].dt.to_period("M")
+
+    # mês da análise anterior de cada prontuário + setor
+    analises = base[chave + ["ano_mes"]].drop_duplicates().sort_values("ano_mes")
+    analises["analise_anterior"] = analises.groupby(chave)["ano_mes"].shift()
+
+    # uma linha por tipo de pendência
+    pend = base.melt(id_vars=chave + ["ano_mes"], value_vars=occ_cols,
+                     var_name="pendencia", value_name="qtd")
+    pend = (pend[pend["qtd"] > 0]
+            .groupby(chave + ["ano_mes", "pendencia"], as_index=False)["qtd"].sum()
+            .merge(analises, on=chave + ["ano_mes"]))
+
+    # a mesma pendência existia na análise anterior?
+    anteriores = (pend[chave + ["pendencia", "ano_mes"]]
+                  .rename(columns={"ano_mes": "analise_anterior"}))
+    pend = pend.merge(anteriores, on=chave + ["pendencia", "analise_anterior"],
+                      how="left", indicator=True)
+    pend["reincidente"] = pend.pop("_merge") == "both"
+    return pend
+
+
 # Definindo Banco de Dados
 conn = mysql.connector.connect(
   host="mysql20-farm1.kinghost.net",
@@ -27,6 +57,8 @@ df_prontuarios_corretos = pd.read_sql_query("SELECT * FROM `prontuarios_corretos
 df["data"] = pd.to_datetime(df["data"], errors="coerce")
 df_prontuarios_corretos["data"] = pd.to_datetime(df_prontuarios_corretos["data"], errors="coerce")
 
+
+df_reinc = marcar_reincidencia(df, df_revisados)
 
 mes_choices = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
 
@@ -138,6 +170,39 @@ with tab1:
     
     st.write("Qtd prontuários analisados:", qtd_analises + qtd_pront_corretos)
 
+    reinc = df_reinc[df_reinc["reincidente"]].copy()
+    if checkbox_mes:
+        reinc = reinc[reinc["ano_mes"].dt.month == mes_atual]
+
+    st.write("Prontuários reincidentes:", reinc["prontuario"].nunique())
+    reinc[["ano_mes", "analise_anterior"]] = reinc[["ano_mes", "analise_anterior"]].astype(str)
+    st.dataframe(reinc.drop(columns="reincidente"), hide_index=True)
+
+    st.subheader("Prontuários reincidentes")
+
+reinc = df_reinc[df_reinc["reincidente"]].copy()
+if checkbox_mes:
+    reinc = reinc[reinc["ano_mes"].dt.month == mes_atual]
+
+setores = st.multiselect("Setor:", sorted(reinc["setor"].unique()), key="setor_reinc")
+if setores:
+    reinc = reinc[reinc["setor"].isin(setores)]
+
+if reinc.empty:
+    st.info("Nenhum prontuário reincidente neste filtro.")
+else:
+    st.write("Qtd prontuários reincidentes:", reinc["prontuario"].nunique())
+
+    reinc = reinc.sort_values(["ano_mes", "prontuario"], ascending=[False, True])
+    tabela = pd.DataFrame({
+        "Prontuário": reinc["prontuario"],
+        "Setor": reinc["setor"],
+        "Pendência": reinc["pendencia"],
+        "Qtd": reinc["qtd"].astype(int),
+        "Análise anterior": reinc["analise_anterior"].dt.strftime("%m/%Y"),
+        "Reincidiu em": reinc["ano_mes"].dt.strftime("%m/%Y"),
+    })
+    st.dataframe(tabela, hide_index=True)
 
 
     # garantir numérico
