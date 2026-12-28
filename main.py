@@ -132,9 +132,8 @@ with tab1:
     )
     qtd_pron_rev = j["prontuario"].nunique()
 
-    st.write("Qtd de análises com pendência:", qtd_analises)
+    st.write("Qtd de análises de prontuários com pendência:", qtd_analises)
         
-    qtd_pron_rev = len(df_ocor_mes.join(df_rev_mes, on="revisao_id")['prontuario'])
     st.write("Qtd prontuários com pendência:", qtd_pron_rev)
     
     st.write("Qtd prontuários analisados:", qtd_analises + qtd_pront_corretos)
